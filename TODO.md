@@ -15,15 +15,10 @@
    against production after each deploy.
 
 [] Switch the domain to sudharshan-r.dev once bought: add it in Vercel →
-   Domains, set NEXT_PUBLIC_BASE_URL=https://sudharshan-r.dev (or change the
-   fallback in src/lib/site.ts), redirect sudharshan-r.vercel.app and
+   Domains, change SITE_URL in src/lib/site.ts (it is a constant now, not an
+   env var), redirect sudharshan-r.vercel.app and
    rsd-exe.vercel.app to it. Later: hello@sudharshan-r.dev via Cloudflare
    Email Routing → rsudharshan2006@gmail.com.
-
-[] New hero video edit (15–20 s montage): encode with
-   `npm run compress-video -- -InputPath <master> -KeepAudio`, refresh
-   public/hero.jpg, then set hasAudio: true in src/lib/heroVideo.ts so the
-   "sound on" button appears.
 
 [] Review the 13 new blog posts before publishing (src/content/blogs/, dated
    2026-10-19). They were drafted from the sources listed in each post and
@@ -38,6 +33,9 @@
 [] Navbar WORDS: add "Entrepreneur." when I start something of my own.
 
 --- done ---
+[x] Hero reel: a 17.4 s montage from the Drive clips, cut in landscape and
+   portrait from one edit, with a generated soundtrack; sound on where the
+   browser allows, a one-off "tap for sound" hint otherwise
 [x] Blogs slug component tracks sub headings and marks the side index
 [x] Back to Previous Blog link on blog pages
 [x] Scroll Down Hint on the Home Screen working and placed properly

@@ -9,7 +9,10 @@ import { join } from "node:path";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ width = 1280, height = 800, headless = true, profile, mobile = width <= 500 } = {}) {
+// `autoplay` is Chrome's --autoplay-policy. The default lets media play with
+// sound unprompted (recordings need that); "document-user-activation-required"
+// behaves like a real first visit, where sound needs a click first.
+export async function launch({ width = 1280, height = 800, headless = true, profile, mobile = width <= 500, autoplay = "no-user-gesture-required" } = {}) {
   const browser =
     process.env.BROWSER ??
     ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Google/Chrome/Application/chrome.exe"].find(existsSync);
@@ -20,7 +23,7 @@ export async function launch({ width = 1280, height = 800, headless = true, prof
     ...(headless ? ["--headless=new"] : [`--window-size=${width},${height + 90}`]),
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile ?? join(tmpdir(), `cdp-${process.pid}-${port}`)}`,
-    "--no-first-run", "--disable-sync", "--hide-scrollbars", "--autoplay-policy=no-user-gesture-required",
+    "--no-first-run", "--disable-sync", "--hide-scrollbars", `--autoplay-policy=${autoplay}`,
     "about:blank",
   ], { stdio: "ignore" });
 

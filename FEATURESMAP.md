@@ -23,7 +23,7 @@ A navigation map: **route → section → component → data/hook/lib**. Use it 
 | Hero video files | `src/lib/heroVideo.ts` + `npm run compress-video -- -InputPath <master>` |
 | Colours, fonts, type scale, spacing tokens | `src/app/globals.css` (`:root`, `@theme`) and `src/app/layout.tsx` (next/font) |
 | Breakpoints (JS) | `src/lib/breakpoints.ts` → `src/hooks/useMediaQuery.ts` |
-| Site URL (metadataBase, canonicals, OG, JSON-LD, sitemap, robots) | `src/lib/site.ts` (`SITE_URL` ← `NEXT_PUBLIC_BASE_URL`) |
+| Site URL (metadataBase, canonicals, OG, JSON-LD, sitemap, robots) | `src/lib/site.ts` (`SITE_URL`, a constant) |
 | Tech stack icons (About + Home) | `src/components/about/TechStack.tsx` (`TECH_STACK`) |
 | Hobby cards | `src/components/about/HobbiesSection.tsx` (`HOBBY_CARDS`) |
 | Page title / description / canonical / OG / Twitter | `pageMetadata()` in `src/lib/seo.ts`, called by every route's `metadata` / `generateMetadata` |
@@ -122,7 +122,7 @@ page.tsx
 | Grainient | `src/components/Grainient.tsx` | OGL fragment-shader gradient (grain/warp props). Only used by LoaderScreen. |
 | useAssetLoader | `src/hooks/useAssetLoader.ts` | Preloads images only (videos intentionally excluded); writes `--loader-progress` CSS var. |
 | HeroStatic | `src/components/home/HeroStatic.tsx` | Scroll-linked label drift, hint fades at 100px. |
-| MacMonitorSection | `src/components/home/MacMonitorSection.tsx` | Constants `MACBOOK`, `IPHONE`, `DESKTOP_BOX`, `MOBILE_REST_SIDE`, `FILL_BUFFER` calibrate the screen hole. Spring-smoothed scale over scroll `[0, 0.55]`. Video src withheld until `rsd:loaderDone`. **Sound toggle** (bottom-right pill, Volume2/VolumeX) shows once progress > 0.5, only if `HERO_VIDEO.hasAudio` and not reduced motion; click-only unmute, auto-muted while the section is out of view (`useInView`). |
+| MacMonitorSection | `src/components/home/MacMonitorSection.tsx` | Constants `MACBOOK`, `IPHONE`, `DESKTOP_BOX`, `MOBILE_REST_SIDE`, `FILL_BUFFER` calibrate the screen hole. Spring-smoothed scale over scroll `[0, 0.55]`. Video src withheld until `rsd:loaderDone`. **Sound toggle** (icon-only glass circle, bottom-right; dancing bars while on, VolumeX when off) shows once progress > 0.5, only if `HERO_VIDEO.hasAudio` and not reduced motion. Sound is on by default where the browser allows it; when refused, a "tap for sound" hint shows once per page view and fades within 3 s. The reel pauses while the section is out of view (`useInView` → `HeroVideo playing`). |
 | HeroVideo | `src/components/home/HeroVideo.tsx` | `useLoaderDone` via `useSyncExternalStore` on `window.__rsd_loaderDone`. `muted` prop written to the element in an effect (React only sets the attribute on mount). Poster on reduced motion, `<video>` error, or error on the **last** `<source>`. Mobile sources fall back to desktop if empty. |
 | HorizontalProjectsSection | `src/components/home/HorizontalProjectsSection.tsx` | Vertical scroll → horizontal rail. Writes `__rsd_homeScrollY` continuously; `saveHomeScroll()` sets `__rsd_restoreScrollY` only when leaving via a project card. |
 | IdentityStatement | `src/components/home/IdentityStatement.tsx` | Variant factories that animate to *resting* opacity (not always 1). |
@@ -276,7 +276,7 @@ Footer hidden here (ConditionalFooter); Navbar switches to `.nav-dark`.
 | `src/hooks/useRepoActivity.ts` | `useRepoActivity(repoUrl)` | RepoActivityGrid |
 | `src/lib/scrollLock.ts` | `registerLenis`, `lockScroll`, `unlockScroll` (depth-counted) | LenisProvider, useScrollLock |
 | `src/lib/breakpoints.ts` | `BREAKPOINTS`, `up()`, `below()` (−0.02px) | useMediaQuery |
-| `src/lib/heroVideo.ts` | `HERO_VIDEO` (poster, desktop[], mobile[]) | HeroVideo |
+| `src/lib/heroVideo.ts` | `HERO_VIDEO` (poster, posterMobile, hasAudio, desktop[], mobile[]) | HeroVideo, LoaderScreen |
 | `src/lib/site.ts` | `SITE_URL` | layout (`metadataBase`, JSON-LD), sitemap, robots, `data/projects.ts` |
 | `src/lib/mdx.ts` | `BlogPost`, `BlogSummary` + `toSummary()` (no body or sources, for client components), `PostSource` + `sourceUrl()`, `getBlogSlugs`, `getBlogBySlug`, `getAllBlogs` | blogs routes, sitemap, llms, rss |
 | `src/lib/artwork.ts` | `artworkFor(slug, category)`, `motifFor`, `Shape` | og/blog card, share sheet |
@@ -307,7 +307,8 @@ Footer hidden here (ConditionalFooter); Navbar switches to `.nav-dark`.
 
 | Path | Used by |
 |---|---|
-| `hero.jpg`, `heroVideo.{webm,mp4}`, `heroVideoMobile.{webm,mp4}` | `lib/heroVideo.ts` |
+| `heroReel.{webm,mp4,jpg}`, `heroReelMobile.{webm,mp4,jpg}` | `lib/heroVideo.ts` |
+| `hero.jpg` (portrait photo) | `HeroStatic`, `AboutIdentity`, layout JSON-LD |
 | `assets/homePageImages/{macbook,iPhone14}.png` | MacMonitorSection |
 | `assets/projects/<slug>/*` (incl. `demo.mp4` for every project) | `data/projects.ts` (`_shared/placeholder.jpg` is no longer referenced) |
 | `assets/aboutPageImages/**`, `assets/aboutPage/hobbyIcons/*` | About sections |
@@ -329,8 +330,7 @@ Repo-only (not served): `docs/blog-sources/*.md` — research notes for future b
 2. **Production `GITHUB_TOKEN`** on Vercel is rejected (live /projects reported GitHub 401). Owner must replace it.
 3. **Google Search Console** verification and sitemap submission (owner).
 4. **Domain move** to `sudharshan-r.dev` once bought.
-5. **New hero montage** with `-KeepAudio`, then `HERO_VIDEO.hasAudio = true`.
-6. **Owner review** of the 13 posts dated 2026-10-19.
+5. **Owner review** of the 13 posts dated 2026-10-19.
 
 Later: floating interactive pet; `Navbar.tsx` `WORDS` "Entrepreneur.". Dropped: dark mode.
 

@@ -4,7 +4,7 @@ import { useRef, useEffect, useState } from "react";
 import HeroVideo from "@/components/home/HeroVideo";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useMediaQuery";
 import { HERO_VIDEO } from "@/lib/heroVideo";
-import { Volume2, VolumeX } from "lucide-react";
+import { VolumeX } from "lucide-react";
 import {
   motion,
   AnimatePresence,
@@ -156,16 +156,28 @@ export default function MacMonitorSection() {
   });
 
   // ─── Sound ───────────────────────────────────────────────────────────────
-  // Muted by default and only ever unmuted by an explicit click: browsers block
-  // audio until a user gesture (scrolling is not one), and surprise sound is
-  // hostile to anyone browsing at work. Sound is cut as soon as the section
-  // leaves the viewport so it never plays under the projects rail, and comes
-  // back if the visitor scrolls back up with sound still switched on.
+  // The reel asks for sound first. Browsers only allow it after a gesture on
+  // the page (scrolling is not one), so on a first visit HeroVideo reports the
+  // refusal, the reel carries on muted, and a one-off hint points at the
+  // toggle. The reel pauses whenever the section leaves the viewport, so its
+  // sound never plays under the projects rail, and resumes on the way back.
   const reducedMotion = usePrefersReducedMotion();
   const sectionInView = useInView(sectionRef);
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const canToggleSound = HERO_VIDEO.hasAudio && !reducedMotion;
-  const videoMuted = !(canToggleSound && soundOn && sectionInView);
+  const videoMuted = !(canToggleSound && soundOn);
+
+  // The hint shows once per visit, the first time the reel fills the screen
+  // with sound off, and fades out on its own. Looping never brings it back.
+  const [hintVisible, setHintVisible] = useState(false);
+  const hintShownRef = useRef(false);
+  useEffect(() => {
+    if (!canToggleSound || soundOn || !videoFullscreen || hintShownRef.current) return;
+    hintShownRef.current = true;
+    setHintVisible(true);
+    const t = setTimeout(() => setHintVisible(false), 2200);
+    return () => clearTimeout(t);
+  }, [canToggleSound, soundOn, videoFullscreen]);
 
   // ─── Derived device values (safe: defaults to MacBook on SSR) ───────────
   const device    = mounted && isMobile ? IPHONE   : MACBOOK;
@@ -229,7 +241,7 @@ export default function MacMonitorSection() {
               >
                 {/* Device selection, poster, reduced-motion and load-failure
                     handling all live in HeroVideo. */}
-                <HeroVideo ready={videoSrcReady} muted={videoMuted} />
+                <HeroVideo ready={videoSrcReady} muted={videoMuted} playing={sectionInView} onSoundBlocked={() => setSoundOn(false)} />
               </div>
 
               <motion.div
@@ -292,35 +304,56 @@ export default function MacMonitorSection() {
         </motion.div>
 
         {/* ── Sound toggle ───────────────────────────────────────────────── */}
+        {/* Icon only: a speaker with three bars that dance while sound plays.
+            The hint sits beside it, once, and fades within three seconds. */}
         <AnimatePresence>
           {canToggleSound && videoFullscreen && (
-            <motion.button
-              type="button"
-              onClick={() => setSoundOn((on) => !on)}
-              aria-pressed={soundOn}
-              aria-label={soundOn ? "Mute video" : "Turn video sound on"}
-              className="f-mono absolute z-20 bottom-[max(2rem,env(safe-area-inset-bottom))] right-[var(--page-px)] flex items-center gap-2 rounded-full uppercase cursor-pointer"
-              style={{
-                minHeight: "44px",
-                padding: "0 1rem",
-                fontSize: "var(--text-2xs)",
-                letterSpacing: "0.18em",
-                color: "var(--color-text-inv)",
-                background: "color-mix(in srgb, var(--color-bg-dark) 45%, transparent)",
-                border: "1px solid color-mix(in srgb, var(--color-text-inv) 25%, transparent)",
-                backdropFilter: "blur(8px)",
-                WebkitBackdropFilter: "blur(8px)",
-              }}
+            <motion.div
+              className="absolute z-20 bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[var(--page-px)] flex items-center gap-3"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.97 }}
               transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
             >
-              {soundOn ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
-              <span>{soundOn ? "sound on" : "sound off"}</span>
-            </motion.button>
+              <AnimatePresence>
+                {hintVisible && !soundOn && (
+                  <motion.span
+                    role="status"
+                    className="f-mono select-none rounded-full px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-white/90 bg-black/35 ring-1 ring-inset ring-white/20 backdrop-blur-md"
+                    initial={{ opacity: 0, x: 6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 6, transition: { duration: 0.4 } }}
+                    transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
+                  >
+                    tap for sound
+                  </motion.span>
+                )}
+              </AnimatePresence>
+              <motion.button
+                type="button"
+                onClick={() => setSoundOn((on) => !on)}
+                aria-pressed={soundOn}
+                aria-label={soundOn ? "Mute video" : "Turn video sound on"}
+                className="grid place-items-center size-11 rounded-full text-white bg-white/10 ring-1 ring-inset ring-white/25 backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_24px_rgba(0,0,0,0.3)] cursor-pointer"
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
+              >
+                {soundOn ? (
+                  <span className="flex items-end gap-[3px] h-3.5" aria-hidden="true">
+                    {[0, 0.2, 0.4].map((d) => (
+                      <motion.span
+                        key={d}
+                        className="w-[2.5px] rounded-full bg-current"
+                        animate={{ height: ["30%", "100%", "45%", "85%", "30%"] }}
+                        transition={{ duration: 1.1, repeat: Infinity, delay: d, ease: "easeInOut" }}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <VolumeX size={16} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </motion.button>
+            </motion.div>
           )}
         </AnimatePresence>
 

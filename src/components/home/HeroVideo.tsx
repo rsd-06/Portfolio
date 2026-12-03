@@ -16,10 +16,14 @@ type Props = {
    */
   ready?: boolean;
   /**
-   * Starts true; the owner flips it from a user click (browsers only allow
-   * sound after a gesture, and scrolling does not count as one).
+   * Whether sound is wanted. The reel tries to play with sound and falls back
+   * to muted (reporting it through onSoundBlocked) when the browser refuses.
    */
   muted?: boolean;
+  /** Plays while true, pauses while false (e.g. while scrolled off screen). */
+  playing?: boolean;
+  /** Called when the browser refuses to play with sound (no user gesture yet). */
+  onSoundBlocked?: () => void;
   className?: string;
   ariaLabel?: string;
 };
@@ -54,6 +58,8 @@ function useLoaderDone(initial: boolean) {
 export default function HeroVideo({
   ready = false,
   muted = true,
+  playing = true,
+  onSoundBlocked,
   className = "w-full h-full object-cover",
   ariaLabel = "Portfolio reel video",
 }: Props) {
@@ -74,22 +80,45 @@ export default function HeroVideo({
   // a breakpoint flip (rotate, devtools resize) would otherwise leave the old
   // file playing, so key the element to force a remount.
   const sourceKey = sources[0]?.src ?? "none";
+  const poster = isMobile ? HERO_VIDEO.posterMobile : HERO_VIDEO.poster;
 
   const showPosterOnly = reducedMotion || failed;
 
-  // React only applies the `muted` attribute on mount, so later changes have to
-  // be written to the element directly.
+  // Playback is driven from here rather than the autoplay attribute. Chrome
+  // pauses a video that autoplayed muted and is unmuted later without a click,
+  // so the reel starts with the sound it wants, and falls back to muted only
+  // if the browser refuses. Off screen it is paused, not muted: flipping sound
+  // on a running video is what browsers refuse.
+  const blockedRef = useRef(onSoundBlocked);
+  useEffect(() => { blockedRef.current = onSoundBlocked; }, [onSoundBlocked]);
   useEffect(() => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || !loaderDone) return;
+    if (!playing) { v.pause(); return; }
     v.muted = muted;
-    if (!muted && v.paused) v.play().catch(() => { /* still blocked: stays muted-looking, harmless */ });
-  }, [muted, sourceKey]);
+    // Only NotAllowedError means "no sound without a gesture". An AbortError
+    // just means the sources were still loading, so try again once they can.
+    let retry: (() => void) | undefined;
+    const start = () => {
+      v.play().catch((e: DOMException) => {
+        if (e.name === "NotAllowedError" && !v.muted) {
+          v.muted = true;
+          v.play().catch(() => {});
+          blockedRef.current?.();
+        } else if (e.name === "AbortError") {
+          retry = start;
+          v.addEventListener("canplay", start, { once: true });
+        }
+      });
+    };
+    start();
+    return () => { if (retry) v.removeEventListener("canplay", retry); };
+  }, [muted, playing, sourceKey, loaderDone]);
 
   if (showPosterOnly) {
     return (
       <Image
-        src={HERO_VIDEO.poster}
+        src={poster}
         alt={ariaLabel}
         fill
         priority={false}
@@ -103,15 +132,22 @@ export default function HeroVideo({
     <video
       key={sourceKey}
       ref={videoRef}
-      autoPlay
       muted
       loop
       playsInline
-      poster={HERO_VIDEO.poster}
+      poster={poster}
       preload={loaderDone ? "auto" : "none"}
       suppressHydrationWarning
       className={className}
       aria-label={ariaLabel}
+      // No native controls, download or picture-in-picture, and no right-click
+      // "Save video as". The file is still public, so this deters rather than
+      // prevents saving it.
+      controls={false}
+      controlsList="nodownload noplaybackrate noremoteplayback"
+      disablePictureInPicture
+      disableRemotePlayback
+      onContextMenu={(e) => e.preventDefault()}
       onError={() => setFailed(true)}
     >
       {/* Failure is detected on the LAST <source>: the browser tries them in
