@@ -19,10 +19,14 @@ import {
 // Both PNGs are 1:1 square canvases.
 // Values are % of the TOTAL square image dimensions.
 const MACBOOK = {
-  top: "22.5%",    // pushed down: video was leaking above the top bezel
+  // The PNG's screen opening starts at 22.16% (measured off-centre: the centre
+  // column runs through the camera notch, which ends lower at 22.88%). At
+  // 22.5% a strip of page showed between bezel and video; 22.1% tucks the top
+  // edge just under the bezel. Bottom stays at 74%.
+  top: "22.1%",
   left: "10%",
   width: "80%",
-  height: "51.5%",
+  height: "51.9%",
   borderRadius: "0.7%",
   imageAspect: "1 / 1" as const,
 };
@@ -145,14 +149,10 @@ export default function MacMonitorSection() {
     [0.88, 1.0],
     ["var(--bg-base)", "#000000"]
   );
-  // ─── Scroll hint + sound button visibility (one scroll handler) ─────────
+  // ─── Scroll hint visibility ─────────────────────────────────────────────
   const [scrolled, setScrolled] = useState(false);
-  // The sound toggle appears once the frame has faded and the video owns the
-  // screen; before that it would float over the mockup.
-  const [videoFullscreen, setVideoFullscreen] = useState(false);
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
     setScrolled(latest > 0.06);
-    setVideoFullscreen(latest > 0.5);
   });
 
   // ─── Sound ───────────────────────────────────────────────────────────────
@@ -167,17 +167,24 @@ export default function MacMonitorSection() {
   const canToggleSound = HERO_VIDEO.hasAudio && !reducedMotion;
   const videoMuted = !(canToggleSound && soundOn);
 
-  // The hint shows once per visit, the first time the reel fills the screen
-  // with sound off, and fades out on its own. Looping never brings it back.
+  // The toggle shows as soon as the reel is on screen (in the mockup, before
+  // the zoom), so sound is discoverable from the start. The hint shows once
+  // per visit, the first time the toggle appears with sound off, and fades out
+  // on its own. Looping never brings it back.
+  // Keyed to the reel itself, not the section: the section enters the viewport
+  // well before the screen hole does.
+  const holeRef = useRef<HTMLDivElement>(null);
+  const reelInView = useInView(holeRef, { amount: 0.3 });
+  const toggleVisible = canToggleSound && videoSrcReady && reelInView;
   const [hintVisible, setHintVisible] = useState(false);
   const hintShownRef = useRef(false);
   useEffect(() => {
-    if (!canToggleSound || soundOn || !videoFullscreen || hintShownRef.current) return;
+    if (!toggleVisible || soundOn || hintShownRef.current) return;
     hintShownRef.current = true;
     setHintVisible(true);
     const t = setTimeout(() => setHintVisible(false), 2200);
     return () => clearTimeout(t);
-  }, [canToggleSound, soundOn, videoFullscreen]);
+  }, [toggleVisible, soundOn]);
 
   // ─── Derived device values (safe: defaults to MacBook on SSR) ───────────
   const device    = mounted && isMobile ? IPHONE   : MACBOOK;
@@ -228,6 +235,7 @@ export default function MacMonitorSection() {
             >
               {/* Screen-hole: video BEHIND the PNG frame (z-0) */}
               <div
+                ref={holeRef}
                 className="absolute overflow-hidden"
                 style={{
                   zIndex: 0,
@@ -285,19 +293,19 @@ export default function MacMonitorSection() {
         >
           {/* Desktop */}
           <div className="hidden md:flex flex-col items-center gap-2">
-            <span className="f-mono text-xs uppercase tracking-[0.25em] text-black/40 select-none">
+            <span className="f-mono text-xs uppercase tracking-[0.25em] text-black/75 select-none">
               [ scroll to explore ]
             </span>
-            <svg width="10" height="14" viewBox="0 0 10 14" fill="none" className="text-black/30">
+            <svg width="10" height="14" viewBox="0 0 10 14" fill="none" className="text-black/60">
               <path d="M5 0v12M1 8l4 4 4-4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
           {/* Mobile / Tablet */}
           <div className="flex md:hidden flex-col items-center gap-1">
-            <span className="f-mono text-[10px] uppercase tracking-[0.2em] text-black/35 select-none">
+            <span className="f-mono text-[10px] uppercase tracking-[0.2em] text-black/70 select-none">
               Scroll
             </span>
-            <svg width="10" height="14" viewBox="0 0 10 14" fill="none" className="text-black/30">
+            <svg width="10" height="14" viewBox="0 0 10 14" fill="none" className="text-black/60">
               <path d="M5 0v12M1 8l4 4 4-4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
@@ -307,9 +315,12 @@ export default function MacMonitorSection() {
         {/* Icon only: a speaker with three bars that dance while sound plays.
             The hint sits beside it, once, and fades within three seconds. */}
         <AnimatePresence>
-          {canToggleSound && videoFullscreen && (
+          {toggleVisible && (
+            // Fixed, not absolute: the toggle appears while the section is
+            // still scrolling into place, before its sticky frame pins, and an
+            // absolute toggle sat below the fold there.
             <motion.div
-              className="absolute z-20 bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[var(--page-px)] flex items-center gap-3"
+              className="fixed z-20 bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[var(--page-px)] flex items-center gap-3"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
@@ -319,7 +330,7 @@ export default function MacMonitorSection() {
                 {hintVisible && !soundOn && (
                   <motion.span
                     role="status"
-                    className="f-mono select-none rounded-full px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-white/90 bg-black/35 ring-1 ring-inset ring-white/20 backdrop-blur-md"
+                    className="f-mono select-none rounded-full px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-white bg-black/55 ring-1 ring-inset ring-white/20 backdrop-blur-md"
                     initial={{ opacity: 0, x: 6 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 6, transition: { duration: 0.4 } }}
@@ -334,7 +345,7 @@ export default function MacMonitorSection() {
                 onClick={() => setSoundOn((on) => !on)}
                 aria-pressed={soundOn}
                 aria-label={soundOn ? "Mute video" : "Turn video sound on"}
-                className="grid place-items-center size-11 rounded-full text-white bg-white/10 ring-1 ring-inset ring-white/25 backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_24px_rgba(0,0,0,0.3)] cursor-pointer"
+                className="grid place-items-center size-11 rounded-full text-white bg-black/55 ring-1 ring-inset ring-white/25 backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_24px_rgba(0,0,0,0.3)] cursor-pointer"
                 whileHover={{ scale: 1.06 }}
                 whileTap={{ scale: 0.94 }}
               >

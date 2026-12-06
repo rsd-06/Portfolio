@@ -152,7 +152,7 @@ export default async function BlogDetailPage(props: Props) {
           </Link>
           <BlogsThemeToggle
             slug={blog.slug}
-            className="opacity-70 hover:opacity-100 lg:fixed lg:z-50 lg:top-1/2 lg:-translate-y-1/2 lg:left-[max(0.375rem,calc(var(--page-px)/2_-_1.25rem))] lg:bg-[color-mix(in_srgb,var(--color-base-bg)_85%,transparent)] lg:backdrop-blur-sm"
+            className="lg:fixed lg:z-50 lg:top-1/2 lg:-translate-y-1/2 lg:left-[max(0.375rem,calc(var(--page-px)/2_-_1.25rem))]"
           />
         </div>
 

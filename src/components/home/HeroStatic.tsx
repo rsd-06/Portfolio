@@ -5,6 +5,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import { HERO_SOCIALS as SOCIALS } from "@/data/socials";
+import SignatureBackground from "@/components/home/SignatureBackground";
 
 export default function HeroStatic() {
   const { scrollY } = useScroll();
@@ -13,8 +14,11 @@ export default function HeroStatic() {
   const hintOpacity = useTransform(scrollY, [0, 100], [1, 0]);
 
   return (
-    <section className="min-h-[100svh] w-full flex flex-col items-center justify-center px-[var(--page-px)] pt-20">
-      <div className="relative w-full max-w-7xl mx-auto flex flex-col items-center">
+    <section className="relative overflow-hidden min-h-[100svh] w-full flex flex-col items-center justify-center px-[var(--page-px)] pt-20">
+      {/* The signature writes itself behind everything: z-0 here, content z-10. */}
+      {/* Phones: behind the title, where the photo can't cover it. */}
+      <SignatureBackground className="absolute inset-0 z-0 flex items-start md:items-center justify-center pt-[16svh] md:pt-0 opacity-[0.13] md:opacity-[0.09] [&>svg]:w-[125vw] [&>svg]:max-w-none md:[&>svg]:w-[min(1500px,92vw)]" />
+      <div className="relative z-10 w-full max-w-7xl mx-auto flex flex-col items-center">
         {/* Massive Title Bar at the top */}
         <div className="mt-12 md:mt-24 mb-10 overflow-hidden w-full text-center">
           <motion.h1 

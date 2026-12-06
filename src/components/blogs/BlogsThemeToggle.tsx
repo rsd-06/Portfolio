@@ -58,7 +58,9 @@ export default function BlogsThemeToggle({ slug, className = "" }: { slug?: stri
       aria-pressed={dark}
       aria-label="Dark mode"
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`inline-flex items-center justify-center size-10 rounded-full border border-[color-mix(in_srgb,var(--color-text)_20%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-text)_6%,transparent)] transition-[background-color,opacity] ${className}`}
+      // Filled with the ink colour and drawn in the paper colour, so it is dark
+      // on the light page and light on the dark one: the tokens swap with the theme.
+      className={`inline-flex items-center justify-center size-10 rounded-full bg-[var(--color-text)] text-[var(--color-base-bg)] shadow-[0_4px_14px_color-mix(in_srgb,var(--color-text)_25%,transparent)] hover:scale-105 active:scale-95 transition-[transform,opacity] ${className}`}
     >
       <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
     </button>
